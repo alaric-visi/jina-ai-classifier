@@ -169,17 +169,17 @@
 
               <div class="form-group">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                  <label class="form-label" for="api-key-input" style="margin-bottom: 0;">Personal Jina API Key (Optional)</label>
-                  <button type="button" class="btn btn-xs" id="btn-clear-key" title="Clear personal key and use the included free demo quota">Use Demo Key</button>
+                  <label class="form-label" for="api-key-input" style="margin-bottom: 0;">Jina API Key (Required)</label>
+                  <button type="button" class="btn btn-xs" id="btn-clear-key" title="Clear saved API key from this browser">Clear Key</button>
                 </div>
-                <input type="password" id="api-key-input" class="text-input" placeholder="Leave blank to use included demo key" autocomplete="off" spellcheck="false" />
-                <span class="form-hint">By default, the tool uses the included demo key (5 runs/hr). You only need your own key for unlimited direct requests.</span>
+                <input type="password" id="api-key-input" class="text-input" placeholder="Enter your Jina API key (jina_...)" autocomplete="off" spellcheck="false" />
+                <span class="form-hint">A personal Jina AI API key is required to run classifications. Your key is stored only in this browser&rsquo;s <code>localStorage</code> and sent directly to <code>api.jina.ai</code>.</span>
               </div>
 
-              <!-- Quota / usage -->
+              <!-- Usage -->
               <div class="quota-box" id="quota-box">
-                <span id="quota-label">Free hourly quota</span>
-                <strong id="quota-status-text">5 runs / hr included</strong>
+                <span id="quota-label">API Key</span>
+                <strong id="quota-status-text">Required to classify</strong>
               </div>
             </div>
           </div>
@@ -397,7 +397,7 @@
         <button type="button" class="btn btn-icon" id="btn-close-privacy" aria-label="Close">&times;</button>
       </div>
       <div class="modal-body">
-        <p><strong>Where your text goes.</strong> The passages and labels you classify are sent over HTTPS to Jina AI (<code>api.jina.ai</code>) for processing. With your own API key, your browser sends them to Jina directly. Without a key, they go through this site&rsquo;s <code>/api/classify</code> proxy, which forwards them to Jina. Jina AI&rsquo;s own terms and privacy policy apply to anything it receives; see <a href="https://jina.ai/legal/#privacy-policy" target="_blank" rel="noopener noreferrer">Jina AI&rsquo;s privacy policy</a>.</p>
+        <p><strong>Where your text goes.</strong> The passages and labels you classify are sent over HTTPS directly from your browser to Jina AI (<code>api.jina.ai</code>) using your own API key. There is no server-side proxy or shared demo key. Jina AI&rsquo;s own terms and privacy policy apply to anything it receives; see <a href="https://jina.ai/legal/#privacy-policy" target="_blank" rel="noopener noreferrer">Jina AI&rsquo;s privacy policy</a>.</p>
         <p><strong>Your API key.</strong> It is saved in this browser&rsquo;s <code>localStorage</code> and sent only to <code>api.jina.ai</code>, in the request&rsquo;s Authorization header. It is never sent to this site&rsquo;s server. Anyone with access to this browser profile can read it, so clear the field when you&rsquo;re done on a shared machine.</p>
         <p><strong>Exports.</strong> Copy, JSON and CSV exports are created in your browser. Nothing is uploaded to produce them.</p>
         <p><strong>Saved work.</strong> Your text, labels, label descriptions, expected labels and last few runs are saved in this browser&rsquo;s <code>localStorage</code> so they survive a reload. They aren&rsquo;t sent anywhere. Share links carry only labels and descriptions, in the part of the URL after <code>#</code>, which browsers don&rsquo;t send to servers.</p>

@@ -14,12 +14,8 @@
   "browserslist": [
     "defaults"
   ],
-  "dependencies": {
-    "@netlify/functions": "^5.1.0"
-  },
   "devDependencies": {
     "@types/node": "^22.0.0",
-    "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vite": "^6.0.7"
   }

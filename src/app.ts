@@ -16,9 +16,7 @@
   // ---------------------------------------------------------------------------
   const CONFIG = {
     jinaUrl: 'https://api.jina.ai/v1/classify',
-    proxyUrl: '/api/classify',
     jinaEmbeddingsUrl: 'https://api.jina.ai/v1/embeddings',
-    proxyEmbeddingsUrl: '/api/embeddings',
     // Softmax temperature for embedding-based scores. 1 reproduces the scale of
     // Jina's own classifier output (see README), so "min score" and "close call"
     // mean the same thing whichever method produced the scores.
@@ -27,10 +25,6 @@
     batchSize: 64,
     // Time budget for each batch request before it is abandoned.
     requestTimeoutMs: 30000,
-    // Hourly allowance the portfolio proxy enforces, used only when the proxy
-    // reports `remaining` without a `limit`.
-    proxyDailyQuota: 5,
-    proxyHourlyQuota: 5,
     // Hosts where the "Back to Tools" link has somewhere to go.
     homeHosts: ['mikehiggins.me.uk', 'www.mikehiggins.me.uk', 'localhost', '127.0.0.1'],
     storageKeys: {
@@ -432,7 +426,7 @@
     progress: null, // { done, total } batches while a run is in flight
     abortController: null,
     error: null, // ClassifyError shown in the banner
-    quota: null, // { remaining, total } as last reported by the proxy
+    // Unused placeholder kept for backward-compatible state shape
 
     // Results (what is on screen)
     run: null,
@@ -479,7 +473,7 @@
       id: ++runCounter,
       seq, // live runs only
       source, // 'live' | 'sample'
-      route, // 'direct' | 'proxy' | null for samples
+      route, // 'direct' | null for samples
       engine, // 'classifier' | 'embeddings' | null (illustrative samples)
       fallbackReason, // why embeddings were used when the classifier was asked for
       createdAt: new Date().toISOString(),
@@ -966,9 +960,8 @@
   // Routing (where requests go)
   // ---------------------------------------------------------------------------
   /**
-   * With a key: straight to api.jina.ai. The key is never sent anywhere else.
-   * Without a key: this site's /api/classify proxy, which only exists when the
-   * page is served over http(s) by the portfolio server.
+   * All live requests go straight to api.jina.ai using the user's own API key.
+   * The key is stored only in browser localStorage and never sent anywhere else.
    */
   function cleanApiKey(raw) {
     if (!raw) return '';
@@ -980,15 +973,11 @@
   function chooseRoute() {
     const key = cleanApiKey(state.apiKey);
     if (key) return { kind: 'direct', key, name: 'Jina' };
-    if (location.protocol === 'http:' || location.protocol === 'https:') {
-      return { kind: 'proxy', key: null, name: 'The classifier proxy' };
-    }
     return null;
   }
 
-  function endpointFor(route, engine) {
-    if (route.kind === 'direct') return engine === 'embeddings' ? CONFIG.jinaEmbeddingsUrl : CONFIG.jinaUrl;
-    return engine === 'embeddings' ? CONFIG.proxyEmbeddingsUrl : CONFIG.proxyUrl;
+  function endpointFor(_route, engine) {
+    return engine === 'embeddings' ? CONFIG.jinaEmbeddingsUrl : CONFIG.jinaUrl;
   }
 
   /** The text sent to the model for a label: its description if it has one. */
@@ -1113,25 +1102,19 @@
       tone = 'warn';
     }
 
-    if (!route) label = 'none (add an API key)';
-    else if (route.kind === 'direct') label = 'api.jina.ai with custom key';
-    else label = "Included demo key (proxy)";
+    if (!route) label = 'none (API key required)';
+    else label = 'api.jina.ai (direct)';
 
     el.routeLabel.textContent = label;
     el.apiStatusText.textContent = status;
     el.apiStatusTag.dataset.tone = tone;
 
-    if (route && route.kind === 'direct') {
+    if (route) {
       el.quotaLabel.textContent = 'Usage';
       el.quotaStatusText.textContent = 'Billed to your Jina account';
-    } else if (route) {
-      el.quotaLabel.textContent = 'Free hourly quota';
-      el.quotaStatusText.textContent = state.quota
-        ? `${state.quota.remaining} / ${state.quota.total} left this hour`
-        : '5 runs / hr included';
     } else {
-      el.quotaLabel.textContent = 'Free hourly quota';
-      el.quotaStatusText.textContent = 'Only on the hosted site';
+      el.quotaLabel.textContent = 'API Key';
+      el.quotaStatusText.textContent = 'Required to classify';
     }
   }
 
@@ -1254,7 +1237,7 @@
     let source;
     let tone;
     if (run.source === 'live') {
-      source = run.route === 'direct' ? 'Live result (your key)' : 'Live result (via proxy)';
+      source = 'Live result (your key)';
       tone = 'live';
     } else if (run.capturedAt) {
       source = `Sample captured ${formatDate(run.capturedAt)}`;
@@ -2386,65 +2369,30 @@
     const withDetail = (text) => (detail ? `${text}: ${detail}` : `${text}.`);
     const base = { status, endpointMissing: MISSING_STATUSES.has(status) };
 
-    if (route.kind === 'direct') {
-      if (status === 401) {
-        return new ClassifyError("Jina didn't accept your API key. Check it under Model & API configuration.", {
-          ...base,
-          action: 'add-key',
-        });
-      }
-      if (status === 402 || status === 403) {
-        return new ClassifyError(
-          withDetail('Your Jina key is out of balance or has reached a limit for its plan. Check it in your Jina dashboard'),
-          base,
-        );
-      }
-      if (status === 429) return new ClassifyError('Jina is rate-limiting your key. Wait a minute, then try again.', base);
-      if (status === 400 || status === 422) return new ClassifyError(withDetail(`Jina rejected the request (HTTP ${status})`), base);
-      if (base.endpointMissing) {
-        return new ClassifyError(`Jina's ${new URL(url).pathname} endpoint isn't available (HTTP ${status}).`, base);
-      }
-      if (status >= 500) return new ClassifyError(`Jina's service returned an error (HTTP ${status}). Try again shortly.`, base);
-      return new ClassifyError(withDetail(`Jina returned HTTP ${status}`), base);
-    }
-
-    if (base.endpointMissing) {
+    if (status === 401) {
       return new ClassifyError(
-        `This host doesn't provide the ${url} proxy (HTTP ${status}). Add your Jina API key to classify directly from the browser.`,
+        withDetail('Jina didn\'t accept your API key. Check it under Model & API Configuration'),
         { ...base, action: 'add-key' },
       );
     }
-    if (status === 429) {
-      return new ClassifyError('The free demo quota (5 runs per hour) is used up. Add your own Jina API key to keep classifying, or try again next hour.', {
-        ...base,
-        action: 'add-key',
-      });
-    }
-    if (status === 400 || status === 422)
-      return new ClassifyError(withDetail(`The classifier rejected the request (HTTP ${status})`), base);
-    if (status >= 500) {
+    if (status === 402 || status === 403) {
       return new ClassifyError(
-        `The classifier proxy returned an error (HTTP ${status}). Try again, or add your own Jina API key to bypass it.`,
-        {
-          ...base,
-          action: 'add-key',
-        },
+        withDetail('Your Jina key is out of balance or has reached a limit for its plan. Check it in your Jina dashboard'),
+        base,
       );
     }
-    return new ClassifyError(withDetail(`The classifier proxy returned HTTP ${status}`), base);
+    if (status === 429) return new ClassifyError('Jina is rate-limiting your key. Wait a minute, then try again.', base);
+    if (status === 400 || status === 422) return new ClassifyError(withDetail(`Jina rejected the request (HTTP ${status})`), base);
+    if (base.endpointMissing) {
+      return new ClassifyError(`Jina's ${new URL(url).pathname} endpoint isn't available (HTTP ${status}).`, base);
+    }
+    if (status >= 500) return new ClassifyError(`Jina's service returned an error (HTTP ${status}). Try again shortly.`, base);
+    return new ClassifyError(withDetail(`Jina returned HTTP ${status}`), base);
   }
 
-  function networkError(route, url) {
-    if (route.kind === 'direct') {
-      return new ClassifyError(
-        "Couldn't reach api.jina.ai. Check your connection. If you're online, a browser extension or network policy may be blocking the request.",
-      );
-    }
+  function networkError() {
     return new ClassifyError(
-      `Couldn't reach this site's ${url} proxy. Check your connection, or add your Jina API key to classify directly.`,
-      {
-        action: 'add-key',
-      },
+      "Couldn't reach api.jina.ai. Check your connection. If you're online, a browser extension or network policy may be blocking the request.",
     );
   }
 
@@ -2452,15 +2400,18 @@
   // API client
   // ---------------------------------------------------------------------------
   async function postBatch(route, url, body, signal) {
-    const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
-    if (route.kind === 'direct') headers.Authorization = `Bearer ${route.key}`;
+    const headers = {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      Authorization: `Bearer ${route.key}`,
+    };
 
     let res;
     try {
       res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal });
     } catch (err) {
       if (err && err.name === 'AbortError') throw err;
-      throw networkError(route, url);
+      throw networkError();
     }
 
     const payload = await res.json().catch(() => null);
@@ -2530,15 +2481,12 @@
     return batches;
   }
 
-  /** Tracks token usage and the proxy's quota across every request in a run. */
+  /** Tracks token usage and model across every request in a run. */
   function createTally(model) {
-    const tally = { usage: {}, model, quota: null };
+    const tally = { usage: {}, model };
     tally.add = (payload) => {
       tally.usage = addUsage(tally.usage, payload.usage);
       if (typeof payload.model === 'string') tally.model = payload.model;
-      if (typeof payload.remaining === 'number') {
-        tally.quota = { remaining: payload.remaining, total: typeof payload.limit === 'number' ? payload.limit : CONFIG.proxyDailyQuota };
-      }
     };
     return tally;
   }
@@ -2622,7 +2570,7 @@
     if (!route) {
       showError(
         new ClassifyError(
-          "This page is open as a local file, so there's no proxy to send requests through. Add your Jina API key to classify directly from the browser.",
+          'Enter your Jina AI API key in Model & API Configuration to run classifications directly from your browser.',
           { action: 'add-key' },
         ),
       );
@@ -2674,38 +2622,11 @@
           if (!canFallBack) throw err;
           fallbackReason = `the classifier endpoint answered HTTP ${err.status}`;
           engine = 'embeddings';
-          try {
-            return await runEmbeddings(runContext);
-          } catch (err2) {
-            if (currRoute.kind === 'proxy' && err2 instanceof ClassifyError && err2.endpointMissing) {
-              throw new ClassifyError(
-                `This host doesn't provide the classifier proxy (${CONFIG.proxyUrl} or ${CONFIG.proxyEmbeddingsUrl}). Add your Jina API key to classify directly from the browser.`,
-                { action: 'add-key' },
-              );
-            }
-            throw err2;
-          }
+          return await runEmbeddings(runContext);
         }
       }
 
-      try {
-        result = await executeRun(activeRoute);
-      } catch (err) {
-        // If direct client key was rejected (401), automatically fallback to site demo proxy!
-        if (
-          activeRoute.kind === 'direct' &&
-          (location.protocol === 'http:' || location.protocol === 'https:') &&
-          err instanceof ClassifyError &&
-          err.status === 401
-        ) {
-          console.warn('Personal Jina key rejected (401). Falling back to included demo proxy.');
-          showToast('Personal key not accepted. Continuing with included demo key...');
-          activeRoute = { kind: 'proxy', key: null, name: 'The classifier proxy' };
-          result = await executeRun(activeRoute);
-        } else {
-          throw err;
-        }
-      }
+      result = await executeRun(activeRoute);
 
       const latencyMs = Math.round(performance.now() - started);
       const previous = state.run && state.run.seq ? state.run : null;
@@ -2719,7 +2640,6 @@
         response: { model: result.tally.model, usage: result.tally.usage, data: result.data },
         latencyMs,
       });
-      if (result.tally.quota) state.quota = result.tally.quota;
       state.history = [state.run, ...state.history].slice(0, CONFIG.historySize);
       // The History tab compares the new run with the one it replaced.
       state.compareId = previous ? previous.id : null;
@@ -3711,7 +3631,7 @@ textVectors.forEach((vector, i) => {
           localStorage.removeItem(CONFIG.storageKeys.apiKey);
         } catch {}
         renderRouteStatus();
-        showToast('Switched to included demo key');
+        showToast('API key cleared from this browser');
       });
     }
 
