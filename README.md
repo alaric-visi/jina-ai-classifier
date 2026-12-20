@@ -6,6 +6,45 @@ A standalone, client-side TypeScript studio for zero-shot text classification, i
 
 ---
 
+## Screenshots
+
+### Split View — Inputs & Predictions (`Items`)
+Manage candidate labels, paste or import text passages, tune review thresholds (`Min score`, `Close call`), and inspect ranked probability bars side-by-side.
+
+![Split View — Items](docs/screenshots/items-view.png)
+
+### Heatmap Matrix
+Inspect every input × label score across the batch at a glance against the random-chance baseline.
+
+![Heatmap Matrix](docs/screenshots/heatmap-view.png)
+
+### Distribution Analytics
+Review summary counts (clear vs. close calls), how often each label won, and the most frequently confused runner-up pairs.
+
+![Distribution Analytics](docs/screenshots/distribution-view.png)
+
+### Evaluation & Confusion Matrix
+Assign expected labels to items (or import labeled CSV/JSON datasets) to compute live accuracy, Macro F1, per-label metrics, and a confusion matrix.
+
+![Evaluate View](docs/screenshots/evaluate-view.png)
+
+### Structured Table View
+Scan predictions, winning scores, runner-ups, score leads, and review status in a compact table ready for CSV/JSON export.
+
+![Table View](docs/screenshots/table-view.png)
+
+### Model & API Configuration (BYOK)
+Select scoring method (Classifier API vs. browser-side cosine embeddings), choose a Jina model, and enter your personal API key stored only in `localStorage`.
+
+![Model & API Configuration](docs/screenshots/api-config.png)
+
+### Code Generator
+Export ready-to-run `Python`, `cURL`, or `JavaScript` snippets reflecting your current inputs, candidate labels, and selected model.
+
+![Code Generator Modal](docs/screenshots/code-modal.png)
+
+---
+
 ## Architecture
 
 ```mermaid
@@ -133,6 +172,8 @@ PORT=8765 npm start
 ├── vite.config.ts      # Vite dev/build configuration
 ├── tsconfig.json       # TypeScript compiler configuration (ES2022, strict, noEmit)
 ├── package.json        # Dependencies & scripts
+├── docs/
+│   └── screenshots/    # Application screenshots referenced by README.md
 └── src/
     ├── main.ts         # Vite entry point
     ├── app.ts          # Classification studio, scoring math, batching, views, exports
