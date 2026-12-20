@@ -1,0 +1,26 @@
+{
+  "name": "jina-ai-classifier",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone TypeScript studio for zero-shot text classification, intent routing, and probability analytics powered by Jina AI.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "start": "node server.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "browserslist": [
+    "defaults"
+  ],
+  "dependencies": {
+    "@netlify/functions": "^5.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7"
+  }
+}

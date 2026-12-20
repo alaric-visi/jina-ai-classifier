@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Jina AI Classifier — Zero-Shot Text Classification &amp; Intent Routing</title>
+    <meta
+      name="description"
+      content="Zero-shot text classification, intent routing, and probability distribution analytics powered by Jina AI."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+<div class="app-container">
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="header-left">
+        <div class="title-group">
+          <h1 class="app-title">
+            <svg class="icon text-emerald" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 5H2v7l6.29 6.29c.94.94 2.48.94 3.42 0l3.58-3.58c.94-.94.94-2.48 0-3.42L9 5Z"/><circle cx="6" cy="9" r="1.5"/></svg>
+            Classifier
+          </h1>
+          <span class="app-subtitle" id="header-meta">Zero-Shot Text Classification &amp; Intent Routing</span>
+        </div>
+
+        <div class="header-divider hide-narrow"></div>
+
+        <!-- Quick Metrics -->
+        <div class="header-metrics hide-narrow" id="header-metrics">
+          <span class="header-pill" id="metric-inputs-count">6 inputs</span>
+          <span aria-hidden="true">&middot;</span>
+          <span class="header-pill" id="metric-labels-count">5 labels</span>
+          <span aria-hidden="true">&middot;</span>
+          <span class="metric-latency is-sample" id="metric-latency">
+            <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            <span id="metric-latency-val">sample</span>
+          </span>
+        </div>
+      </div>
+
+      <!-- View Switcher -->
+      <div class="header-center">
+        <div role="group" aria-label="View mode" class="segmented-control">
+          <button type="button" class="segment-btn active" data-view="split" id="view-split-btn" aria-pressed="true">Split View</button>
+          <button type="button" class="segment-btn" data-view="input" id="view-input-btn" aria-pressed="false">Input</button>
+          <button type="button" class="segment-btn" data-view="results" id="view-results-btn" aria-pressed="false">Results</button>
+        </div>
+      </div>
+
+      <!-- Header Right: Privacy & Actions -->
+      <div class="header-right">
+        <button type="button" class="btn btn-sm" id="btn-privacy" title="Privacy & Security policy">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          Privacy
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Studio Workspace (Split View) -->
+    <div class="workspace" id="workspace">
+      <!-- LEFT PANEL: INPUTS & CANDIDATE LABELS -->
+      <section class="panel panel-input" id="panel-input">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h2 class="panel-title">Inputs &amp; Candidates</h2>
+            <span class="panel-meta" id="inputs-count-tag">6 items</span>
+          </div>
+          <div class="panel-actions">
+            <button type="button" class="btn btn-sm" id="btn-paste-inputs" title="Paste text from clipboard">
+              <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+              Paste
+            </button>
+            <button type="button" class="btn btn-sm" id="btn-import" title="Import a CSV, TSV, JSON, JSONL or text file">
+              <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              Import
+            </button>
+            <input type="file" id="import-file" class="hidden" accept=".csv,.tsv,.json,.jsonl,.ndjson,.txt,.md,text/csv,text/plain,application/json" />
+            <select id="preset-select" class="select-sm" aria-label="Load a sample preset">
+              <option value="" disabled selected>Presets</option>
+              <option value="support-tickets">Support Ticket Triage</option>
+              <option value="sentiment-feedback">Product Feedback Sentiment</option>
+              <option value="agent-intent">AI Agent Intent Routing</option>
+              <option value="content-moderation">Content Moderation &amp; Safety</option>
+              <option value="tech-domains">Knowledge Base Domain Tagging</option>
+            </select>
+            <button type="button" class="btn btn-sm" id="btn-clear-inputs" title="Clear inputs">Clear</button>
+          </div>
+        </div>
+
+        <div class="panel-body">
+          <!-- Candidate Labels -->
+          <div class="form-group">
+            <div class="label-row">
+              <label class="form-label" for="new-label-input">Candidate Target Labels</label>
+              <span class="form-hint" id="labels-count-hint">Minimum 2 labels</span>
+            </div>
+            <div class="labels-container" id="labels-container" role="list" aria-label="Candidate labels">
+              <!-- Label chips injected dynamically -->
+            </div>
+            <div class="label-add-row">
+              <input type="text" id="new-label-input" class="text-input" placeholder="Add custom label (e.g. High Priority, Escalation)..." autocomplete="off" />
+              <button type="button" class="btn btn-sm" id="btn-add-label">
+                <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                Add
+              </button>
+            </div>
+            <div class="label-tools">
+              <button type="button" class="link-btn" id="btn-toggle-descriptions" aria-expanded="false" aria-controls="label-descriptions">Describe labels</button>
+              <button type="button" class="link-btn" id="btn-share-labels" title="Copy a link that loads these labels and descriptions">Copy share link</button>
+            </div>
+            <div class="label-descriptions hidden" id="label-descriptions">
+              <p class="form-hint">Optional. The model sees the description instead of the short name, and results still show the name. A few descriptive words usually classify better than a bare label.</p>
+              <div class="description-rows" id="label-description-rows"></div>
+            </div>
+          </div>
+
+          <!-- Text Inputs Textarea -->
+          <div class="form-group">
+            <div class="label-row">
+              <label class="form-label" for="inputs-textarea">Text Passages to Classify</label>
+              <span class="form-hint" id="inputs-split-hint" aria-live="polite">Split on blank lines</span>
+            </div>
+            <textarea id="inputs-textarea" class="text-area" rows="8" placeholder="Put one item per line, or leave a blank line between items to keep multi-line text together." spellcheck="false"></textarea>
+          </div>
+
+          <!-- Classify Action Button -->
+          <div class="form-group">
+            <button type="button" class="btn btn-primary" id="btn-classify">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="classify-btn-icon"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
+              <span id="classify-btn-text">Classify inputs</span>
+              <kbd class="kbd-hint hide-narrow" id="classify-shortcut" aria-hidden="true">⌘ Enter</kbd>
+            </button>
+          </div>
+
+          <!-- Advanced Options Accordion -->
+          <div class="accordion" id="advanced-accordion">
+            <button type="button" class="accordion-trigger" id="advanced-toggle" aria-expanded="false" aria-controls="advanced-body">
+              <span class="accordion-title">
+                <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                Model &amp; API Configuration
+              </span>
+              <svg class="icon-sm accordion-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="accordion-content hidden" id="advanced-body">
+              <div class="form-group">
+                <label class="form-label" for="engine-select">Scoring method</label>
+                <select id="engine-select" class="select-sm">
+                  <option value="auto" selected>Automatic</option>
+                  <option value="classifier">Classifier API only</option>
+                  <option value="embeddings">Embeddings, scored in your browser</option>
+                </select>
+                <span class="form-hint" id="engine-hint"></span>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="model-select">Model</label>
+                <select id="model-select" class="select-sm">
+                  <option value="jina-embeddings-v3" selected>jina-embeddings-v3</option>
+                  <option value="jina-embeddings-v4">jina-embeddings-v4 (Classifier API only)</option>
+                  <option value="jina-embeddings-v5-text-small">jina-embeddings-v5-text-small (embeddings only)</option>
+                  <option value="jina-embeddings-v5-text-nano">jina-embeddings-v5-text-nano (embeddings only)</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                  <label class="form-label" for="api-key-input" style="margin-bottom: 0;">Personal Jina API Key (Optional)</label>
+                  <button type="button" class="btn btn-xs" id="btn-clear-key" title="Clear personal key and use the included free demo quota">Use Demo Key</button>
+                </div>
+                <input type="password" id="api-key-input" class="text-input" placeholder="Leave blank to use included demo key" autocomplete="off" spellcheck="false" />
+                <span class="form-hint">By default, the tool uses the included demo key (5 runs/hr). You only need your own key for unlimited direct requests.</span>
+              </div>
+
+              <!-- Quota / usage -->
+              <div class="quota-box" id="quota-box">
+                <span id="quota-label">Free hourly quota</span>
+                <strong id="quota-status-text">5 runs / hr included</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-footer">
+          <span class="route-text">Route: <strong id="route-label">checking</strong></span>
+          <span class="api-status" id="api-status-tag" data-tone="ok">
+            <span class="api-status-dot" aria-hidden="true"></span>
+            <span id="api-status-text">Ready</span>
+          </span>
+        </div>
+      </section>
+
+      <!-- DRAGGABLE SPLIT RESIZER -->
+      <div class="resizer" id="resizer" role="separator" aria-orientation="vertical" aria-controls="panel-input" aria-label="Resize panels" aria-valuemin="20" aria-valuemax="80" aria-valuenow="42" tabindex="0" title="Drag, or use the arrow keys, to resize. Double-click or press Enter to reset.">
+        <div class="resizer-bar"></div>
+        <div class="resizer-handle"></div>
+      </div>
+
+      <!-- RIGHT PANEL: PREDICTIONS & ANALYSIS -->
+      <section class="panel panel-output" id="panel-output">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h2 class="panel-title">Predictions &amp; Analysis</h2>
+            <span class="panel-meta" id="results-count-tag">6 classified</span>
+          </div>
+
+          <div class="panel-actions">
+            <button type="button" class="btn btn-sm" id="btn-copy-all" title="Copy results as formatted text">
+              <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              Copy
+            </button>
+            <button type="button" class="btn btn-sm" id="btn-export-json" title="Download JSON response">
+              <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              JSON
+            </button>
+            <button type="button" class="btn btn-sm" id="btn-export-csv" title="Download CSV spreadsheet">
+              <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              CSV
+            </button>
+            <button type="button" class="btn btn-sm hidden" id="btn-export-columns">With original columns</button>
+            <button type="button" class="btn btn-sm" id="btn-code" title="Code that sends your current text and labels to Jina">
+              <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+              Code
+            </button>
+          </div>
+        </div>
+
+        <!-- Output Toolbar -->
+        <div class="output-toolbar">
+          <div class="output-tabs" role="tablist" aria-label="Result representations">
+            <button type="button" class="tab-btn active" data-tab="cards" id="tab-cards" role="tab" aria-selected="true" aria-controls="cards-view" tabindex="0">
+              <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+              Items
+            </button>
+            <button type="button" class="tab-btn" data-tab="heatmap" id="tab-heatmap" role="tab" aria-selected="false" aria-controls="heatmap-view" tabindex="-1">
+              <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+              Heatmap
+            </button>
+            <button type="button" class="tab-btn" data-tab="distribution" id="tab-distribution" role="tab" aria-selected="false" aria-controls="distribution-view" tabindex="-1">
+              <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>
+              Distribution
+            </button>
+            <button type="button" class="tab-btn" data-tab="evaluate" id="tab-evaluate" role="tab" aria-selected="false" aria-controls="evaluate-view" tabindex="-1">
+              <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+              Evaluate
+            </button>
+            <button type="button" class="tab-btn" data-tab="history" id="tab-history" role="tab" aria-selected="false" aria-controls="history-view" tabindex="-1">
+              <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+              History
+            </button>
+            <button type="button" class="tab-btn" data-tab="json" id="tab-json" role="tab" aria-selected="false" aria-controls="json-view" tabindex="-1">
+              <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+              JSON
+            </button>
+            <button type="button" class="tab-btn" data-tab="csv" id="tab-csv" role="tab" aria-selected="false" aria-controls="csv-view" tabindex="-1">
+              <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg>
+              Table
+            </button>
+          </div>
+
+          <div class="output-filters">
+            <div class="density-toggle" id="density-toggle" role="group" aria-label="Item layout">
+              <button type="button" class="density-btn active" data-density="cards" aria-pressed="true">Cards</button>
+              <button type="button" class="density-btn" data-density="rows" aria-pressed="false">Rows</button>
+            </div>
+            <select id="filter-label-select" class="select-sm" aria-label="Filter results">
+              <option value="all">All items</option>
+            </select>
+            <select id="sort-results-select" class="select-sm" aria-label="Sort results">
+              <option value="original" selected>Input order</option>
+              <option value="score-desc">Score: high to low</option>
+              <option value="score-asc">Score: low to high</option>
+              <option value="closest">Closest calls first</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Run bar: where these results came from, plus review thresholds -->
+        <div class="run-bar hidden" id="run-bar">
+          <div class="run-facts" id="run-facts"></div>
+          <div class="run-controls">
+            <label class="run-control" for="min-score">
+              <span>Min score</span>
+              <input type="range" id="min-score" min="0" max="100" step="1" value="0" />
+              <output id="min-score-value" for="min-score">Off</output>
+            </label>
+            <label class="run-control" for="close-within">
+              <span>Close call if runner-up within</span>
+              <select id="close-within" class="select-sm">
+                <option value="0.05">5%</option>
+                <option value="0.1" selected>10%</option>
+                <option value="0.2">20%</option>
+                <option value="0.3">30%</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <!-- Output Body Container -->
+        <div class="output-body" id="output-body">
+          <!-- Error Banner -->
+          <div class="error-banner hidden" id="error-banner" role="alert">
+            <svg class="icon error-banner-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <div class="error-banner-body">
+              <p id="error-banner-text"></p>
+              <button type="button" class="btn btn-sm hidden" id="btn-error-action">Add API key</button>
+            </div>
+            <button type="button" class="btn btn-icon" id="btn-dismiss-error" title="Dismiss" aria-label="Dismiss error">&times;</button>
+          </div>
+
+          <!-- Stale banner: the editor no longer matches the run on screen -->
+          <div class="stale-banner hidden" id="stale-banner" role="status">
+            <p id="stale-text"></p>
+            <button type="button" class="btn btn-sm" id="btn-stale-rerun">Classify again</button>
+          </div>
+
+          <!-- Sample notice: shown while bundled sample results are on screen -->
+          <p class="run-notice hidden" id="run-notice"></p>
+
+          <!-- Loading State -->
+          <div class="state-center hidden" id="loading-state">
+            <div class="spinner"></div>
+            <p class="state-title">Classifying</p>
+            <p class="state-desc">Scoring each passage against your candidate labels. Press Esc or Cancel to stop.</p>
+            <p class="state-progress" id="loading-progress" aria-live="polite"></p>
+          </div>
+
+          <!-- Empty State -->
+          <div class="state-center hidden" id="empty-state">
+            <div class="state-icon">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            </div>
+            <p class="state-title">No results yet</p>
+            <p class="state-desc">Add some text and at least 2 candidate labels, then select &ldquo;Classify inputs&rdquo;.</p>
+          </div>
+
+          <!-- Items View Container (cards or rows) -->
+          <div class="cards-grid" id="cards-view" role="tabpanel" aria-labelledby="tab-cards" tabindex="0"></div>
+
+          <!-- Heatmap View Container -->
+          <div class="hidden" id="heatmap-view" role="tabpanel" aria-labelledby="tab-heatmap" tabindex="0"></div>
+
+          <!-- Distribution View Container -->
+          <div class="hidden" id="distribution-view" role="tabpanel" aria-labelledby="tab-distribution" tabindex="0"></div>
+
+          <!-- Evaluate View Container -->
+          <div class="hidden" id="evaluate-view" role="tabpanel" aria-labelledby="tab-evaluate" tabindex="0"></div>
+
+          <!-- History View Container -->
+          <div class="hidden" id="history-view" role="tabpanel" aria-labelledby="tab-history" tabindex="0"></div>
+
+          <!-- JSON View Container -->
+          <div class="hidden" id="json-view" role="tabpanel" aria-labelledby="tab-json" tabindex="0">
+            <pre class="json-pre" id="json-pre"></pre>
+          </div>
+
+          <!-- Table View Container -->
+          <div class="hidden" id="csv-view" role="tabpanel" aria-labelledby="tab-csv" tabindex="0">
+            <div class="table-wrap">
+              <table class="csv-table" id="csv-table">
+                <thead>
+                  <tr>
+                    <th scope="col">#</th>
+                    <th scope="col">Text</th>
+                    <th scope="col">Predicted</th>
+                    <th scope="col">Score</th>
+                    <th scope="col">Runner-up</th>
+                    <th scope="col">Lead</th>
+                    <th scope="col">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="csv-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-footer">
+          <span id="footer-summary">6 items classified</span>
+          <span id="footer-avg-score">Avg Confidence: <strong>93.1%</strong></span>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Privacy Dialog -->
+  <dialog class="app-dialog" id="privacy-modal" aria-labelledby="privacy-modal-title">
+    <div class="modal-header">
+        <h2 class="modal-title" id="privacy-modal-title">
+          <svg class="icon text-emerald" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          Privacy &amp; Data Security
+        </h2>
+        <button type="button" class="btn btn-icon" id="btn-close-privacy" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p><strong>Where your text goes.</strong> The passages and labels you classify are sent over HTTPS to Jina AI (<code>api.jina.ai</code>) for processing. With your own API key, your browser sends them to Jina directly. Without a key, they go through this site&rsquo;s <code>/api/classify</code> proxy, which forwards them to Jina. Jina AI&rsquo;s own terms and privacy policy apply to anything it receives; see <a href="https://jina.ai/legal/#privacy-policy" target="_blank" rel="noopener noreferrer">Jina AI&rsquo;s privacy policy</a>.</p>
+        <p><strong>Your API key.</strong> It is saved in this browser&rsquo;s <code>localStorage</code> and sent only to <code>api.jina.ai</code>, in the request&rsquo;s Authorization header. It is never sent to this site&rsquo;s server. Anyone with access to this browser profile can read it, so clear the field when you&rsquo;re done on a shared machine.</p>
+        <p><strong>Exports.</strong> Copy, JSON and CSV exports are created in your browser. Nothing is uploaded to produce them.</p>
+        <p><strong>Saved work.</strong> Your text, labels, label descriptions, expected labels and last few runs are saved in this browser&rsquo;s <code>localStorage</code> so they survive a reload. They aren&rsquo;t sent anywhere. Share links carry only labels and descriptions, in the part of the URL after <code>#</code>, which browsers don&rsquo;t send to servers.</p>
+        <p><button type="button" class="btn btn-sm" id="btn-clear-saved">Clear saved work</button></p>
+        <p><strong>Sample results.</strong> The results shown when a preset loads come bundled with the page. No request is made until you select &ldquo;Classify inputs&rdquo;.</p>
+      </div>
+  </dialog>
+
+  <!-- Import Dialog -->
+  <dialog class="app-dialog" id="import-dialog" aria-labelledby="import-title">
+    <div class="modal-header">
+      <h2 class="modal-title" id="import-title">Import</h2>
+    </div>
+    <div class="modal-body">
+      <label class="check-row hidden" id="import-header-row"><input type="checkbox" id="import-has-header" checked /> First row is a header</label>
+      <div class="dialog-grid">
+        <label class="form-group"><span class="form-label">Text to classify</span><select id="import-text-column" class="select-sm"></select></label>
+        <label class="form-group"><span class="form-label">Expected label (optional)</span><select id="import-label-column" class="select-sm"></select></label>
+      </div>
+      <label class="check-row hidden" id="import-use-labels-row"><input type="checkbox" id="import-use-labels" checked /> <span id="import-use-labels-text">Use these values as the candidate labels</span></label>
+      <p class="form-hint" id="import-summary"></p>
+      <div class="table-wrap import-preview" id="import-preview"></div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-sm" id="btn-import-cancel">Cancel</button>
+      <button type="button" class="btn btn-sm btn-primary" id="btn-import-confirm">Import</button>
+    </div>
+  </dialog>
+
+  <!-- Code Dialog -->
+  <dialog class="app-dialog app-dialog-wide" id="code-dialog" aria-labelledby="code-title">
+    <div class="modal-header">
+      <h2 class="modal-title" id="code-title">Code for this request</h2>
+      <button type="button" class="btn btn-icon" id="btn-code-close" aria-label="Close">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="code-controls">
+        <div class="density-toggle" role="group" aria-label="Language">
+          <button type="button" class="density-btn code-tab" data-lang="curl">cURL</button>
+          <button type="button" class="density-btn code-tab" data-lang="python">Python</button>
+          <button type="button" class="density-btn code-tab" data-lang="javascript">JavaScript</button>
+        </div>
+        <label class="run-control" for="code-method"><span>Method</span>
+          <select id="code-method" class="select-sm">
+            <option value="classifier">Classifier API</option>
+            <option value="embeddings">Embeddings + cosine scoring</option>
+          </select>
+        </label>
+        <button type="button" class="btn btn-sm" id="btn-code-copy">Copy</button>
+      </div>
+      <pre class="json-pre code-output" id="code-output"></pre>
+      <p class="form-hint" id="code-note"></p>
+    </div>
+  </dialog>
+
+  <!-- Status Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Application Logic -->
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
