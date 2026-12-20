@@ -25,8 +25,7 @@
     batchSize: 64,
     // Time budget for each batch request before it is abandoned.
     requestTimeoutMs: 30000,
-    // Hosts where the "Back to Tools" link has somewhere to go.
-    homeHosts: ['mikehiggins.me.uk', 'www.mikehiggins.me.uk', 'localhost', '127.0.0.1'],
+    // Optional link to a parent portfolio site (not present in standalone build).
     storageKeys: {
       apiKey: 'jina_user_api_key',
       split: 'classifier_split_ratio',
@@ -735,7 +734,6 @@
       panelInput: $('panel-input'),
       panelOutput: $('panel-output'),
       resizer: $('resizer'),
-      backLink: $('back-link'),
 
       // Header
       viewButtons: Array.from(document.querySelectorAll('.segment-btn[data-view]')),
@@ -3842,7 +3840,6 @@ textVectors.forEach((vector, i) => {
     resetColors(state.labels);
 
     el.inputsTextarea.value = state.inputsText;
-    el.backLink.classList.toggle('hidden', !CONFIG.homeHosts.includes(window.location.hostname));
 
     initResizer();
     initEvents();
